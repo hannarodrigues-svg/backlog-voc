@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel de Backlog – Tickets SLA</title>
+  <style>
+    :root {
+      --ra: #A51E5B;
+      --ra-light: #f8e8ef;
+      --n3: #4F3F91;
+      --n3-light: #edeaf8;
+      --tl: #FF59C1;
+      --tl-light: #fff0fa;
+      --bg: #f0f0f4;
+      --card-bg: #ffffff;
+      --text: #1a1a2e;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --highlight-col: #fffbcc;
+      --alert-red: #fee2e2;
+      --alert-red-text: #991b1b;
+      --alert-green: #dcfce7;
+      --alert-green-text: #166534;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 28px 32px;
+      min-height: 100vh;
+    }
+
+    /* ── HEADER ── */
+    .header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    h1 { font-size: 22px; font-weight: 700; }
+    .subtitle { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+    .badge-date {
+      background: #1a1a2e;
+      color: #fff;
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    /* ── ALERTS ── */
+    #alerts-section { margin-bottom: 20px; }
+    .alert {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 7px;
+      line-height: 1.5;
+    }
+    .alert-critical { background: var(--alert-red); border: 1px solid #fca5a5; color: var(--alert-red-text); }
+    .alert-warn    { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; }
+    .alert-ok      { background: var(--alert-green); border: 1px solid #bbf7d0; color: var(--alert-green-text); }
+    .alert-info    { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }
+    .alert-icon    { font-size: 15px; flex-shrink: 0; margin-top: 1px; }
+
+    /* ── SUMMARY CARDS ── */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--card-bg);
+      border-radius: 14px;
+      padding: 22px 20px 18px;
+      border: 1px solid var(--border);
+      position: relative;
+      overflow: hidden;
+    }
+    .card::after {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 5px;
+      border-radius: 14px 14px 0 0;
+    }
+    .card.ra::after { background: var(--ra); }
+    .card.n3::after { background: var(--n3); }
+    .card.tl::after { background: var(--tl); }
+
+    .card-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      margin-bottom: 10px;
+    }
+    .card-main {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .card-current {
+      font-size: 38px;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .card.ra .card-current { color: var(--ra); }
+    .card.n3 .card-current { color: var(--n3); }
+    .card.tl .card-current { color: var(--tl); }
+    .card-baseline-label {
+      font-size: 12px;
+      color: var(--muted);
+      padding-bottom: 3px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 20px;
+      margin-top: 10px;
+      margin-right: 5px;
+    }
+    .pill-down  { background: var(--alert-green); color: var(--alert-green-text); }
+    .pill-up    { background: var(--alert-red);   color: var(--alert-red-text); }
+    .pill-flat  { background: #f3f4f6; color: var(--muted); }
+
+    .card-sem-sla {
+      margin-top: 10px;
+      font-size: 11.5px;
+      color: var(--muted);
+      border-top: 1px solid #f3f4f6;
+      padding-top: 9px;
+    }
+    .card-sem-sla strong { color: var(--text); }
+
+    /* ── TABS ── */
+    .tabs-wrapper { margin-bottom: 16px; }
+    .tabs {
+      display: inline-flex;
+      gap: 4px;
+      background: #e5e7eb;
+      padding: 4px;
+      border-radius: 11px;
+    }
+    .tab {
+      padding: 8px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      transition: all 0.15s;
+    }
+    .tab.active { background: white; color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+    .tab-panel  { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── PROGRESS SECTION ── */
+    .progress-section {
+      background: var(--card-bg);
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      padding: 20px 22px;
+      margin-bottom: 16px;
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .section-title .dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .prog-header {
+      display: grid;
+      grid-template-columns: 58px 1fr 72px 90px;
+      gap: 10px;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
+      padding: 0 4px;
+    }
+    .prog-header div:last-child, .prog-header div:nth-child(3) { text-align: right; }
+
+    .prog-row {
+      display: grid;
+      grid-template-columns: 58px 1fr 72px 90px;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 6px;
+      border-radius: 8px;
+      margin-bottom: 4px;
+    }
+    .prog-row.last-row { background: var(--highlight-col); }
+
+    .prog-hour { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .prog-row.last-row .prog-hour { font-weight: 800; color: var(--text); }
+
+    .bar-track {
+      background: #f3f4f6;
+      border-radius: 6px;
+      height: 24px;
+      position: relative;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      padding-left: 9px;
+      font-size: 11px;
+      font-weight: 700;
+      color: rgba(255,255,255,0.95);
+      white-space: nowrap;
+      transition: width 0.4s ease;
+    }
+    .bar-value-outside {
+      position: absolute;
+      left: 9px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .prog-delta, .prog-accum { text-align: right; font-size: 12px; font-weight: 700; }
+    .prog-accum { color: var(--muted); font-weight: 500; }
+
+    .trend-down { color: #166534; }
+    .trend-up   { color: #991b1b; }
+    .trend-flat { color: var(--muted); }
+
+    /* ── SLA TABLE ── */
+    .table-wrapper {
+      background: var(--card-bg);
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      margin-bottom: 24px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead th {
+      padding: 11px 14px;
+      text-align: right;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 2px solid var(--border);
+      white-space: nowrap;
+    }
+    thead th:first-child { text-align: left; min-width: 110px; }
+    tbody td {
+      padding: 9px 14px;
+      text-align: right;
+      border-bottom: 1px solid #f3f4f6;
+    }
+    tbody td:first-child { text-align: left; font-weight: 600; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr.total-row td { border-top: 2px solid var(--border); font-weight: 700; background: #fafafa; }
+    .col-last { background: var(--highlight-col) !important; }
+    .th-last  { background: var(--highlight-col); }
+
+    /* ── FOOTER ── */
+    footer {
+      margin-top: 28px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      gap: 16px;
+    }
+    footer strong { color: var(--text); }
+
+    /* ── EMPTY STATE ── */
+    .empty-state {
+      text-align: center;
+      padding: 44px 20px;
+      color: var(--muted);
+    }
+    .empty-state .icon { font-size: 36px; margin-bottom: 10px; }
+    .empty-state .title { font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 5px; }
+    .empty-state .desc  { font-size: 13px; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>📊 Painel de Backlog — Tickets SLA</h1>
+    <p class="subtitle" id="subtitle-text">Aguardando primeira leitura do dia…</p>
+  </div>
+  <span class="badge-date" id="badge-date">2026-06-08</span>
+</div>
+
+<!-- Alertas automáticos -->
+<div id="alerts-section"></div>
+
+<!-- Cards de resumo -->
+<div class="cards-grid">
+  <div class="card ra">
+    <div class="card-label">Reclame Aqui</div>
+    <div class="card-main">
+      <div class="card-current" id="ra-current">—</div>
+      <div class="card-baseline-label" id="ra-baseline-label"></div>
+    </div>
+    <div id="ra-pills"></div>
+    <div class="card-sem-sla" id="ra-sem-sla">Aguardando dados…</div>
+  </div>
+  <div class="card n3">
+    <div class="card-label">Nível 3</div>
+    <div class="card-main">
+      <div class="card-current" id="n3-current">—</div>
+      <div class="card-baseline-label" id="n3-baseline-label"></div>
+    </div>
+    <div id="n3-pills"></div>
+    <div class="card-sem-sla" id="n3-sem-sla">Aguardando dados…</div>
+  </div>
+  <div class="card tl">
+    <div class="card-label">Tratamento em Lote</div>
+    <div class="card-main">
+      <div class="card-current" id="tl-current">—</div>
+      <div class="card-baseline-label" id="tl-baseline-label"></div>
+    </div>
+    <div id="tl-pills"></div>
+    <div class="card-sem-sla" id="tl-sem-sla">Aguardando dados…</div>
+  </div>
+</div>
+
+<!-- Abas por painel -->
+<div class="tabs-wrapper">
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('reclameAqui', this)">Reclame Aqui</button>
+    <button class="tab" onclick="switchTab('nivel3', this)">Nível 3</button>
+    <button class="tab" onclick="switchTab('tratamentoLote', this)">Tratamento em Lote</button>
+  </div>
+</div>
+
+<!-- Reclame Aqui -->
+<div id="tab-reclameAqui" class="tab-panel active">
+  <div class="progress-section">
+    <div class="section-title">
+      <span class="dot" style="background:var(--ra)"></span>
+      Evolução Hora a Hora — Reclame Aqui
+      <span style="font-size:11px;font-weight:400;color:var(--muted)">backlog real por leitura</span>
+    </div>
+    <div id="prog-ra"><div class="empty-state"><div class="icon">📥</div><div class="title">Aguardando primeira leitura</div><div class="desc">Envie os prints para começar o monitoramento</div></div></div>
+  </div>
+  <div class="table-wrapper">
+    <div id="tbl-ra-wrap"><div class="empty-state" style="padding:28px"><div class="title">Tabela por Faixa de SLA</div><div class="desc">Aparecerá após a primeira leitura</div></div></div>
+  </div>
+</div>
+
+<!-- Nível 3 -->
+<div id="tab-nivel3" class="tab-panel">
+  <div class="progress-section">
+    <div class="section-title">
+      <span class="dot" style="background:var(--n3)"></span>
+      Evolução Hora a Hora — Nível 3
+    </div>
+    <div id="prog-n3"><div class="empty-state"><div class="icon">📥</div><div class="title">Aguardando primeira leitura</div><div class="desc">Envie os prints para começar o monitoramento</div></div></div>
+  </div>
+  <div class="table-wrapper">
+    <div id="tbl-n3-wrap"><div class="empty-state" style="padding:28px"><div class="title">Tabela por Faixa de SLA</div><div class="desc">Aparecerá após a primeira leitura</div></div></div>
+  </div>
+</div>
+
+<!-- Tratamento em Lote -->
+<div id="tab-tratamentoLote" class="tab-panel">
+  <div class="progress-section">
+    <div class="section-title">
+      <span class="dot" style="background:var(--tl)"></span>
+      Evolução Hora a Hora — Tratamento em Lote
+    </div>
+    <div id="prog-tl"><div class="empty-state"><div class="icon">📥</div><div class="title">Aguardando primeira leitura</div><div class="desc">Envie os prints para começar o monitoramento</div></div></div>
+  </div>
+  <div class="table-wrapper">
+    <div id="tbl-tl-wrap"><div class="empty-state" style="padding:28px"><div class="title">Tabela por Faixa de SLA</div><div class="desc">Aparecerá após a primeira leitura</div></div></div>
+  </div>
+</div>
+
+<footer>
+  <span>📌 <strong>Backlog real</strong> = Total (Aguardando tratativa) − Sem SLA &nbsp;|&nbsp; <strong>Sem SLA</strong> = entradas do dia corrente (informativo, não contabilizadas)</span>
+  <span id="footer-ts" style="white-space:nowrap">Última atualização: —</span>
+</footer>
+
+<script>
+// ╔══════════════════════════════════════════════════════╗
+// ║  D A T A  —  atualizar a cada nova parcial recebida ║
+// ╚══════════════════════════════════════════════════════╝
+const DATA = {
+  date: '2026-06-08 → 2026-06-09',
+  lastUpdate: '12:00 (09/06)',
+
+  panels: {
+    reclameAqui: {
+      label: 'Reclame Aqui', color: '#A51E5B', cssClass: 'ra',
+      readings: [
+        {
+          time: '09:20',
+          total: 55, semSLA_pct: 0, semSLA_count: 0, backlog: 55,
+          sla: {
+            '3 dias':          26,
+            '4 dias':           7,
+            '5 dias':           1,
+            'Entre 6-10 dias': 28,
+            'Maior 20 dias':    9   // 2 ocultos calculado: 71-62
+          }
+        },
+        {
+          time: '10:20',
+          total: 53, semSLA_pct: 2.6, semSLA_count: 2, backlog: 51,  // 53-2
+          sla: {
+            '3 dias':  16,
+            '4 dias':   7,
+            '5 dias':   3
+            // Entre 6-10 dias e Maior 20 dias ocultos (3 itens = 49 tickets)
+          }
+        },
+        {
+          time: '15:20',
+          total: 103, semSLA_pct: 74, semSLA_count: 88, backlog: 15,  // 103-88
+          sla: {
+            '3 dias': 5,
+            '4 dias': 4,
+            '5 dias': 1
+            // 3 itens ocultos = 21 tickets
+          }
+        },
+        {
+          time: '17:20',
+          total: 99, semSLA_pct: 75, semSLA_count: 86, backlog: 13,  // 99-86
+          sla: {
+            '3 dias': 5,
+            '4 dias': 4,
+            '5 dias': 1
+            // 3 itens ocultos = 18 tickets
+          }
+        },
+        {
+          time: '10:00 ✦',  // 09/06 — novo dia
+          total: 149, semSLA_pct: 40, semSLA_count: 65, backlog: 84,  // 149-65
+          sla: {
+            'Até 1 dia': 77,
+            '4 dias':      5,
+            '5 dias':      3
+          }
+        },
+        {
+          time: '11:00 ✦',
+          total: 136, semSLA_pct: 43, semSLA_count: 64, backlog: 72,  // 136-64
+          sla: {
+            'Até 1 dia': 69,
+            '4 dias':      4,
+            '5 dias':      2
+          }
+        },
+        {
+          time: '12:00 ✦',
+          total: 121, semSLA_pct: 46, semSLA_count: 62, backlog: 59,  // 121-62
+          sla: {
+            'Até 1 dia': 57,
+            '4 dias':      4,
+            '5 dias':      2
+            // 3 ocultos = 10 tickets
+          }
+        }
+      ]
+    },
+    nivel3: {
+      label: 'Nível 3', color: '#4F3F91', cssClass: 'n3',
+      readings: [
+        {
+          time: '09:20',
+          total: 1861, semSLA_pct: 0.6, semSLA_count: 12, backlog: 1849,
+          sla: {
+            '2 dias':         16,
+            '3 dias':        440,
+            '4 dias':        138,
+            'Maior 20 dias': 1328  // 4 ocultos calculado: 1934-12-594
+          }
+        },
+        {
+          time: '10:20',
+          total: 1847, semSLA_pct: 1.1, semSLA_count: 21, backlog: 1826,  // 1847-21
+          sla: {
+            '2 dias':         16,
+            '3 dias':        438,
+            '4 dias':        137,
+            'Maior 20 dias': 1311  // 4 ocultos calculado: 1923-21-16-438-137
+          }
+        },
+        {
+          time: '15:20',
+          total: 2206, semSLA_pct: 11, semSLA_count: 245, backlog: 1961,  // 2206-245
+          sla: {
+            '2 dias':         19,
+            '3 dias':        444,
+            '4 dias':        167,
+            'Maior 20 dias': 1394  // 4 ocultos calculado: 2269-245-19-444-167
+          }
+        },
+        {
+          time: '17:20',
+          total: 2124, semSLA_pct: 14, semSLA_count: 309, backlog: 1815,  // 2124-309
+          sla: {
+            '2 dias':         19,
+            '3 dias':        368,
+            '4 dias':        146,
+            'Maior 20 dias': 1346  // 4 ocultos calculado: 2188-309-19-368-146
+          }
+        },
+        {
+          time: '10:00 ✦',  // 09/06 — novo dia
+          total: 2282, semSLA_pct: 5.1, semSLA_count: 120, backlog: 2162,  // 2282-120
+          sla: {
+            'Até 1 dia':     428,
+            '3 dias':         19,
+            '4 dias':        355,
+            'Maior 20 dias': 1426
+          }
+        },
+        {
+          time: '11:00 ✦',
+          total: 2311, semSLA_pct: 7.2, semSLA_count: 170, backlog: 2141,  // 2311-170
+          sla: {
+            'Até 1 dia':     426,
+            '3 dias':         19,
+            '4 dias':        351,
+            'Maior 20 dias': 1406
+          }
+        },
+        {
+          time: '12:00 ✦',
+          total: 2330, semSLA_pct: 8.7, semSLA_count: 209, backlog: 2121,  // 2330-209
+          sla: {
+            'Até 1 dia':     428,
+            '3 dias':         17,
+            '4 dias':        350,
+            'Maior 20 dias': 1386  // 4 ocultos calculado: 2390-209-428-17-350
+          }
+        }
+      ]
+    },
+    tratamentoLote: {
+      label: 'Tratamento em Lote', color: '#FF59C1', cssClass: 'tl',
+      readings: [
+        {
+          time: '09:20',
+          total: 406, semSLA_pct: 0, semSLA_count: 0, backlog: 406,
+          sla: {
+            '4 dias':           62,
+            '5 dias':          146,
+            'Entre 6-10 dias':  80,
+            'Entre 11-20 dias': 37,
+            'Maior 20 dias':    81  // 1 oculto calculado: 406-325
+          }
+        },
+        {
+          time: '10:20',
+          total: 397, semSLA_pct: 0, semSLA_count: 0, backlog: 397,
+          sla: {
+            '4 dias':           62,
+            '5 dias':          145,
+            'Entre 6-10 dias':  77,
+            'Entre 11-20 dias': 35,
+            'Maior 20 dias':    78  // 1 oculto calculado: 397-319
+          }
+        },
+        {
+          time: '15:20',
+          total: 168, semSLA_pct: 0, semSLA_count: 0, backlog: 168,
+          sla: {
+            '4 dias':            36,
+            '5 dias':            93,
+            'Entre 6-10 dias':    6,
+            'Entre 11-20 dias':   3,
+            'Maior 20 dias':     30  // 1 oculto calculado: 168-138
+          }
+        },
+        {
+          time: '10:00 ✦',
+          total: 0, semSLA_pct: 0, semSLA_count: 0, backlog: 0,
+          sla: {}
+        },
+        {
+          time: '11:00 ✦',
+          total: 0, semSLA_pct: 0, semSLA_count: 0, backlog: 0,
+          sla: {}
+        },
+        {
+          time: '12:00 ✦',
+          total: 0, semSLA_pct: 0, semSLA_count: 0, backlog: 0,
+          sla: {}
+        }
+      ]
+    }
+  }
+};
+
+// ╔══════════════════════════════════════════════════════╗
+// ║  R E N D E R   L O G I C                            ║
+// ╚══════════════════════════════════════════════════════╝
+
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-' + id).classList.add('active');
+}
+
+function trendClass(delta) {
+  return delta < 0 ? 'trend-down' : delta > 0 ? 'trend-up' : 'trend-flat';
+}
+function trendLabel(delta) {
+  if (delta < 0) return '↘ Reduzindo';
+  if (delta > 0) return '↗ Crescendo';
+  return '→ Estável';
+}
+function signStr(n) { return (n > 0 ? '+' : '') + n; }
+
+// ── Cards de resumo ──────────────────────────────────
+function renderCards() {
+  const map = [
+    ['reclameAqui', 'ra'],
+    ['nivel3',      'n3'],
+    ['tratamentoLote', 'tl']
+  ];
+  map.forEach(([key, id]) => {
+    const p = DATA.panels[key];
+    const rs = p.readings;
+    if (!rs.length) return;
+
+    const latest   = rs[rs.length - 1];
+    const baseline = rs[0];
+    const prev     = rs.length > 1 ? rs[rs.length - 2] : null;
+
+    document.getElementById(`${id}-current`).textContent = latest.backlog;
+    document.getElementById(`${id}-baseline-label`).textContent =
+      rs.length > 1 ? `baseline: ${baseline.backlog}` : 'baseline';
+
+    let pillsHTML = '';
+    if (prev) {
+      const dh = latest.backlog - prev.backlog;
+      const da = latest.backlog - baseline.backlog;
+      const pct = baseline.backlog > 0
+        ? ((da / baseline.backlog) * 100).toFixed(1) : '0.0';
+      const cls1 = dh < 0 ? 'pill-down' : dh > 0 ? 'pill-up' : 'pill-flat';
+      const cls2 = da < 0 ? 'pill-down' : da > 0 ? 'pill-up' : 'pill-flat';
+      const arr1 = dh < 0 ? '↓' : dh > 0 ? '↑' : '→';
+      const arr2 = da < 0 ? '↓' : da > 0 ? '↑' : '→';
+      pillsHTML = `
+        <span class="pill ${cls1}" title="vs. hora anterior (${prev.time})">${arr1} ${signStr(dh)} hora</span>
+        <span class="pill ${cls2}" title="vs. baseline (${baseline.time})">${arr2} ${signStr(da)} dia (${pct}%)</span>
+      `;
+    }
+    document.getElementById(`${id}-pills`).innerHTML = pillsHTML;
+    document.getElementById(`${id}-sem-sla`).innerHTML =
+      `Sem SLA hoje: <strong>${latest.semSLA_count}</strong> tickets (${latest.semSLA_pct}%) — informativo`;
+  });
+}
+
+// ── Barras de progresso hora a hora ─────────────────
+function renderProgress(panelKey, containerId) {
+  const p  = DATA.panels[panelKey];
+  const rs = p.readings;
+  const el = document.getElementById(containerId);
+
+  if (!rs.length) {
+    el.innerHTML = '<div class="empty-state"><div class="icon">📥</div><div class="title">Aguardando primeira leitura</div><div class="desc">Envie os prints para começar</div></div>';
+    return;
+  }
+
+  const maxB = Math.max(...rs.map(r => r.backlog), 1);
+  const base = rs[0];
+
+  let html = `<div class="prog-header">
+    <div>Hora</div><div>Backlog real</div><div>Δ hora</div><div>Δ acumulado</div>
+  </div>`;
+
+  rs.forEach((r, i) => {
+    const pct  = Math.round((r.backlog / maxB) * 100);
+    const dh   = i > 0 ? r.backlog - rs[i-1].backlog : null;
+    const da   = r.backlog - base.backlog;
+    const last = i === rs.length - 1;
+
+    const dhHTML = dh === null
+      ? '<span style="font-size:11px;color:var(--muted);font-weight:400">baseline</span>'
+      : `<span class="${trendClass(dh)}">${signStr(dh)}</span>`;
+
+    const daHTML = i === 0 ? '—'
+      : `<span class="${trendClass(da)}">${signStr(da)}</span>`;
+
+    // Show value inside bar if wide enough, outside if too narrow
+    const insideBar = pct > 18;
+    const barContent = insideBar
+      ? `<div class="bar-fill" style="width:${pct}%;background:${p.color}">${r.backlog}</div>`
+      : `<div class="bar-fill" style="width:${pct}%;background:${p.color}"></div>
+         <span class="bar-value-outside">${r.backlog}</span>`;
+
+    html += `
+      <div class="prog-row${last ? ' last-row' : ''}">
+        <div class="prog-hour">${r.time}</div>
+        <div><div class="bar-track">${barContent}</div></div>
+        <div class="prog-delta">${dhHTML}</div>
+        <div class="prog-accum">${daHTML}</div>
+      </div>`;
+  });
+
+  el.innerHTML = html;
+}
+
+// ── Tabela por faixa de SLA ──────────────────────────
+function renderTable(panelKey, wrapId) {
+  const p  = DATA.panels[panelKey];
+  const rs = p.readings;
+  const el = document.getElementById(wrapId);
+
+  if (!rs.length) {
+    el.innerHTML = '<div class="empty-state" style="padding:28px"><div class="title">Tabela por Faixa de SLA</div><div class="desc">Aparecerá após a primeira leitura</div></div>';
+    return;
+  }
+
+  // Collect SLA keys in order of first appearance
+  const slaKeys = [];
+  rs.forEach(r => Object.keys(r.sla || {}).forEach(k => { if (!slaKeys.includes(k)) slaKeys.push(k); }));
+
+  // Header
+  let th = '<thead><tr><th>Faixa SLA</th>';
+  rs.forEach((r, i) => {
+    const isLast = i === rs.length - 1;
+    th += `<th class="${isLast ? 'th-last' : ''}">${r.time}${isLast ? ' ★' : ''}</th>`;
+  });
+  th += '<th>Δ dia</th><th>Tendência</th></tr></thead>';
+
+  // Body — SLA rows
+  let tb = '<tbody>';
+  slaKeys.forEach(k => {
+    tb += `<tr><td>${k}</td>`;
+    rs.forEach((r, i) => {
+      const v    = r.sla?.[k] ?? '—';
+      const last = i === rs.length - 1;
+      tb += `<td class="${last ? 'col-last' : ''}">${v}</td>`;
+    });
+
+    const f = rs[0].sla?.[k];
+    const l = rs[rs.length-1].sla?.[k];
+    if (f !== undefined && l !== undefined) {
+      const d = l - f;
+      tb += `<td class="${trendClass(d)}">${signStr(d)}</td>`;
+    } else {
+      tb += '<td>—</td>';
+    }
+
+    // Tendência: últimas 2 leituras
+    let trendHTML = '—';
+    if (rs.length >= 2) {
+      const prev = rs[rs.length-2].sla?.[k];
+      const curr = rs[rs.length-1].sla?.[k];
+      if (prev !== undefined && curr !== undefined) {
+        const d = curr - prev;
+        trendHTML = `<span class="${trendClass(d)}">${trendLabel(d)}</span>`;
+      }
+    }
+    tb += `<td>${trendHTML}</td></tr>`;
+  });
+
+  // Total row
+  tb += '<tr class="total-row"><td>Total backlog real</td>';
+  rs.forEach((r, i) => {
+    const last = i === rs.length - 1;
+    tb += `<td class="${last ? 'col-last' : ''}">${r.backlog}</td>`;
+  });
+  const df = rs[rs.length-1].backlog - rs[0].backlog;
+  tb += `<td class="${trendClass(df)}">${signStr(df)}</td><td></td></tr>`;
+
+  // Sem SLA row (informativo)
+  tb += '<tr style="opacity:0.6;font-size:12px"><td>Sem SLA (informativo)</td>';
+  rs.forEach((r, i) => {
+    const last = i === rs.length - 1;
+    tb += `<td class="${last ? 'col-last' : ''}">${r.semSLA_count}</td>`;
+  });
+  tb += '<td>—</td><td>—</td></tr>';
+
+  tb += '</tbody>';
+
+  el.innerHTML = `<table>${th}${tb}</table>`;
+}
+
+// ── Alertas automáticos ──────────────────────────────
+function renderAlerts() {
+  const el = document.getElementById('alerts-section');
+  const alerts = [];
+
+  Object.entries(DATA.panels).forEach(([key, p]) => {
+    const rs = p.readings;
+    if (rs.length < 2) return;
+
+    const latest = rs[rs.length - 1];
+    const prev   = rs[rs.length - 2];
+    const base   = rs[0];
+
+    const dh = latest.backlog - prev.backlog;
+    const da = latest.backlog - base.backlog;
+
+    if (dh > 0) {
+      alerts.push({ type: 'critical', icon: '🚨',
+        msg: `<strong>${p.label}:</strong> Backlog subiu <strong>+${dh}</strong> tickets na última hora (${prev.time} → ${latest.time})` });
+    }
+
+    // SLA faixas crescendo
+    const slaKeys = Object.keys(latest.sla || {});
+    slaKeys.forEach(k => {
+      const c = latest.sla[k], pv = prev.sla?.[k];
+      if (pv !== undefined && c > pv) {
+        alerts.push({ type: 'warn', icon: '⚠️',
+          msg: `<strong>${p.label} — ${k}:</strong> faixa cresceu +${c - pv} tickets na última hora` });
+      }
+    });
+
+    // 3 leituras consecutivas de queda = bom ritmo
+    if (rs.length >= 3) {
+      const r1 = rs[rs.length-3], r2 = rs[rs.length-2], r3 = rs[rs.length-1];
+      if (r3.backlog < r2.backlog && r2.backlog < r1.backlog) {
+        alerts.push({ type: 'ok', icon: '✅',
+          msg: `<strong>${p.label}:</strong> 3 leituras consecutivas de redução — bom ritmo!` });
+      }
+    }
+
+    // Ritmo acumulado
+    if (rs.length >= 2 && da > 0) {
+      alerts.push({ type: 'warn', icon: '📈',
+        msg: `<strong>${p.label}:</strong> backlog acumulou +${da} tickets vs. baseline (${base.time})` });
+    }
+  });
+
+  const hasData = Object.values(DATA.panels).some(p => p.readings.length > 0);
+  if (alerts.length === 0 && hasData) {
+    alerts.push({ type: 'info', icon: 'ℹ️', msg: 'Todos os painéis sob controle. Nenhuma faixa crescendo.' });
+  }
+
+  el.innerHTML = alerts.map(a =>
+    `<div class="alert alert-${a.type}"><span class="alert-icon">${a.icon}</span><span>${a.msg}</span></div>`
+  ).join('');
+}
+
+// ── Render global ────────────────────────────────────
+function renderAll() {
+  renderCards();
+  renderProgress('reclameAqui',    'prog-ra');
+  renderProgress('nivel3',         'prog-n3');
+  renderProgress('tratamentoLote', 'prog-tl');
+  renderTable('reclameAqui',    'tbl-ra-wrap');
+  renderTable('nivel3',         'tbl-n3-wrap');
+  renderTable('tratamentoLote', 'tbl-tl-wrap');
+  renderAlerts();
+
+  const hasData = Object.values(DATA.panels).some(p => p.readings.length > 0);
+  const subtitle = document.getElementById('subtitle-text');
+  const footer   = document.getElementById('footer-ts');
+  const badge    = document.getElementById('badge-date');
+
+  badge.textContent = DATA.date;
+  subtitle.textContent = hasData
+    ? `Última leitura: ${DATA.lastUpdate} · Total de parciais: ${Math.max(...Object.values(DATA.panels).map(p => p.readings.length))}`
+    : 'Aguardando primeira leitura do dia…';
+  footer.textContent = `Última atualização: ${DATA.lastUpdate ?? '—'}`;
+}
+
+renderAll();
+</script>
+</body>
+</html>
